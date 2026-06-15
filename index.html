@@ -1,0 +1,353 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Painel Tecnológico - Cubo 3D Interativo</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #f1f5f9;
+            color: #334155;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+        }
+
+        .painel-container {
+            background-color: #ffffff;
+            padding: 25px;
+            border-radius: 16px;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.05);
+            border: 1px solid #e2e8f0;
+            text-align: center;
+            width: 350px;
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+        }
+
+        h2 {
+            margin: 0;
+            font-size: 1.1rem;
+            color: #64748b;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            border-bottom: 2px solid #f1f5f9;
+            padding-bottom: 10px;
+        }
+
+        /* --- PAINEL DE PERSPECTIVA 3D --- */
+        .cenario-3d {
+            width: 100%;
+            height: 180px;
+            perspective: 800px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: linear-gradient(135deg, #e0e7ff, #f0fdf4);
+            border-radius: 12px;
+            border: 1px solid #cbd5e1;
+            cursor: grab; /* Indica que a área é arrastável */
+            user-select: none;
+        }
+
+        .cenario-3d:active {
+            cursor: grabbing; /* Muda o cursor durante o arrasto */
+        }
+
+        /* --- O CUBO (CONTROLADO VIA JS) --- */
+        .cubo {
+            width: 90px;
+            height: 90px;
+            position: relative;
+            transform-style: preserve-3d;
+            pointer-events: none; /* Deixa o mouse passar para o cenário capturar o arrasto */
+        }
+
+        /* --- AS FACES DO CUBO --- */
+        .face {
+            position: absolute;
+            width: 90px;
+            height: 90px;
+            background: rgba(255, 255, 255, 0.95);
+            border: 2px solid #0ea5e9;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.65rem;
+            font-weight: bold;
+            box-sizing: border-box;
+            border-radius: 6px;
+            box-shadow: inset 0 0 15px rgba(14, 165, 233, 0.1);
+            transition: border-color 0.4s ease;
+        }
+
+        .face div {
+            color: #1e293b;
+            font-size: 0.6rem;
+            margin-top: 4px;
+        }
+
+        .face.frontal   { transform: translateZ(45px); border-color: #0ea5e9; }
+        .face.traseira  { transform: rotateY(180deg) translateZ(45px); border-color: #10b981; }
+        .face.direita   { transform: rotateY(90deg) translateZ(45px); border-color: #f59e0b; }
+        .face.esquerda  { transform: rotateY(-90deg) translateZ(45px); border-color: #64748b; }
+        .face.superior  { transform: rotateX(90deg) translateZ(45px); border-color: #ef4444; }
+        .face.inferior  { transform: rotateX(-90deg) translateZ(45px); border-color: #334155; }
+
+        /* --- DASHBOARD DE CARREGAMENTO CIRCULAR --- */
+        .dashboard-loading {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            background-color: #f8fafc;
+            border-radius: 12px;
+            padding: 12px 20px;
+            border: 1px solid #cbd5e1;
+            transition: background-color 0.5s ease, border-color 0.5s ease;
+        }
+
+        .dashboard-loading.concluido-fade {
+            background-color: #f0fdf4;
+            border-color: #10b981;
+        }
+
+        .loading-info {
+            text-align: left;
+        }
+
+        .loading-label {
+            font-size: 0.7rem;
+            font-weight: 600;
+            color: #64748b;
+            text-transform: uppercase;
+        }
+
+        .loading-status {
+            font-size: 0.85rem;
+            font-weight: bold;
+            color: #1e293b;
+            margin-top: 2px;
+            transition: color 0.3s;
+        }
+
+        .progresso-circular {
+            position: relative;
+            height: 60px;
+            width: 60px;
+            border-radius: 50%;
+            background: conic-gradient(#e2e8f0 0deg, #e2e8f0 360deg);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .progresso-circular::before {
+            content: "";
+            position: absolute;
+            height: 46px;
+            width: 46px;
+            border-radius: 50%;
+            background-color: #f8fafc;
+        }
+
+        .valor-porcentagem {
+            position: relative;
+            font-size: 0.95rem;
+            font-weight: 700;
+            color: #0ea5e9;
+            transition: color 0.3s;
+        }
+
+        /* --- BOTÃO DE AÇÃO --- */
+        .btn-teste {
+            background-color: #0ea5e9;
+            color: white;
+            border: none;
+            padding: 12px 16px;
+            border-radius: 8px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.2s;
+            width: 100%;
+        }
+
+        .btn-teste:hover { background-color: #0284c7; }
+        .btn-teste:disabled {
+            background-color: #cbd5e1;
+            color: #94a3b8;
+            cursor: not-allowed;
+        }
+    </style>
+</head>
+<body>
+
+<div class="painel-container">
+    <h2>Painel do Sistema 3D</h2>
+    
+    <div class="cenario-3d" id="area3d">
+        <div class="cubo" id="meuCubo">
+            <div class="face frontal"><span style="color:#0ea5e9">SALDO</span><div id="txtSaldo">R$ 5000,00</div></div>
+            <div class="face traseira"><span style="color:#10b981">SAQUES</span><div id="txtSaques">R$ 0,00</div></div>
+            <div class="face direita"><span style="color:#f59e0b">STATUS</span><div>CONECTADO</div></div>
+            <div class="face esquerda"><span style="color:#64748b">REDE</span><div>ONLINE</div></div>
+            <div class="face superior"><span style="color:#ef4444">SERVER</span><div>JAVA v17</div></div>
+            <div class="face inferior"><span style="color:#334155">ENGINE</span><div>V3.0</div></div>
+        </div>
+    </div>
+
+    <!-- DASHBOARD DE CARREGAMENTO INTEGRADO -->
+    <div class="dashboard-loading" id="painelLoading">
+        <div class="loading-info">
+            <div class="loading-label">Processamento</div>
+            <div class="loading-status" id="lblStatus">Aguardando...</div>
+        </div>
+        <div class="progresso-circular" id="progressoCircular">
+            <span class="valor-porcentagem" id="valorPorcentagem">0%</span>
+        </div>
+    </div>
+
+    <button class="btn-teste" id="btnAcao" onclick="simularTransacao()">Simular Saque (Atualizar Java)</button>
+</div>
+
+<script>
+    const meuCubo = document.getElementById('meuCubo');
+    const area3d = document.getElementById('area3d');
+    const txtSaldo = document.getElementById('txtSaldo');
+    const txtSaques = document.getElementById('txtSaques');
+    const btnAcao = document.getElementById('btnAcao');
+    const painelLoading = document.getElementById('painelLoading');
+    const progressoCircular = document.getElementById('progressoCircular');
+    const valorPorcentagem = document.getElementById('valorPorcentagem');
+    const lblStatus = document.getElementById('lblStatus');
+
+    let saldo = 5000.00;
+    let saques = 0.00;
+
+    // --- VARIÁVEIS DO MOTOR DE FÍSICA E INTERATIVIDADE ---
+    let anguloX = -20;
+    let anguloY = 0;
+    let velocidadeAtual = 0.6; 
+    let velocidadeAlvo = 0.6;
+    const taxaAtritoFade = 0.025; // Controla a suavidade da frenagem
+
+    let estaArrastando = false;
+    let mouseAnteriorX = 0;
+    let mouseAnteriorY = 0;
+
+    // Motor de Renderização Contínua em Frame-rate nativo
+    function atualizarGiroCubo() {
+        if (!estaArrastando) {
+            // Aplica a desaceleração gradual se não estiver arrastando (Frenagem Fade)
+            velocidadeAtual += (velocidadeAlvo - velocidadeAtual) * taxaAtritoFade;
+            anguloY = (anguloY + velocidadeAtual) % 360;
+        }
+
+        // Renderiza a matriz tridimensional combinando eixos X e Y
+        meuCubo.style.transform = `rotateX(${anguloX}deg) rotateY(${anguloY}deg)`;
+        requestAnimationFrame(atualizarGiroCubo);
+    }
+    requestAnimationFrame(atualizarGiroCubo);
+
+    // --- EVENTOS DO MOUSE PARA CLICAR E ARRASTAR ---
+    area3d.addEventListener('mousedown', (e) => {
+        estaArrastando = true;
+        mouseAnteriorX = e.clientX;
+        mouseAnteriorY = e.clientY;
+    });
+
+    window.addEventListener('mousemove', (e) => {
+        if (!estaArrastando) return;
+
+        // Calcula a variação de deslocamento do cursor
+        let deltaX = e.clientX - mouseAnteriorX;
+        let deltaY = e.clientY - mouseAnteriorY;
+
+        // Atualiza a posição tridimensional baseado no arrasto
+        anguloY += deltaX * 0.5;
+        anguloX -= deltaY * 0.5;
+
+        // Limita a rotação vertical (X) para o cubo não virar de ponta cabeça e quebrar a perspectiva
+        anguloX = Math.max(-80, Math.min(80, anguloX));
+
+        mouseAnteriorX = e.clientX;
+        mouseAnteriorY = e.clientY;
+    });
+
+    window.addEventListener('mouseup', () => {
+        if (estaArrastando) {
+            estaArrastando = false;
+            velocidadeAtual = 0.2; // Dá um leve embalo ao soltar o mouse
+            velocidadeAlvo = 0.6;  // Retorna suavemente para a velocidade de cruzeiro
+        }
+    });
+
+    // --- LÓGICA DE TRANSAÇÃO BANCÁRIA ---
+    function simularTransacao() {
+        btnAcao.disabled = true;
+        lblStatus.textContent = "Sincronizando...";
+        lblStatus.style.color = "#f59e0b";
+        valorPorcentagem.style.color = "#0ea5e9";
+        painelLoading.classList.remove('concluido-fade');
+        
+        // Dispara o pico da rotação física
+        velocidadeAlvo = 8.0;
+        let progressoAtual = 0;
+        const alvoPorcentagem = 100;
+
+        const intervaloLoading = setInterval(() => {
+            progressoAtual++;
+            valorPorcentagem.textContent = `${progressoAtual}%`;
+
+            if (progressoAtual >= alvoPorcentagem) {
+                clearInterval(intervaloLoading);
+
+                // Transição do dashboard para Verde
+                progressoCircular.style.background = `conic-gradient(#10b981 0deg, #10b981 360deg)`;
+                valorPorcentagem.style.color = "#10b981";
+                painelLoading.classList.add('concluido-fade');
+
+                saldo -= 100;
+                saques += 100;
+                txtSaldo.textContent = `R$ ${saldo.toFixed(2)}`;
+                txtSaques.textContent = `R$ ${saques.toFixed(2)}`;
+
+                // Aciona a desaceleração mecânica gradual via Fade
+                velocidadeAlvo = 0.6; 
+                btnAcao.disabled = false;
+                lblStatus.textContent = "Concluído!";
+                lblStatus.style.color = "#10b981";
+
+                enviarDadosParaOJava(saldo, saques);
+
+                setTimeout(() => {
+                    if (!btnAcao.disabled) {
+                        painelLoading.classList.remove('concluido-fade');
+                        lblStatus.textContent = "Aguardando...";
+                        lblStatus.style.color = "#64748b";
+                        valorPorcentagem.style.color = "#0ea5e9";
+                        progressoCircular.style.background = `conic-gradient(#e2e8f0 0deg, #e2e8f0 360deg)`;
+                        valorPorcentagem.textContent = "0%";
+                    }
+                }, 3000);
+            } else {
+                progressoCircular.style.background = `conic-gradient(#0ea5e9 ${progressoAtual * 3.6}deg, #e2e8f0 ${progressoAtual * 3.6}deg)`;
+            }
+        }, 12);
+    }
+
+    function enviarDadosParaOJava(saldoAtual, totalSaques) {
+        fetch('http://localhost:8080/api/caixa/atualizar', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ saldo: saldoAtual, saques: totalSaques })
+        })
+        .then(res => res.json())
+        .then(dados => console.log("Confirmado no Java:", dados))
+        .catch(err => console.warn("Java offline (dados processados localmente):", err));
+    }
+</script>
